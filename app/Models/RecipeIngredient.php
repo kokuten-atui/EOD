@@ -16,6 +16,13 @@ class RecipeIngredient extends Model
         'quantity',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+        ];
+    }
+
     public function recipe(): BelongsTo
     {
         return $this->belongsTo(Recipe::class);

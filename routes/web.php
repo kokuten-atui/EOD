@@ -19,6 +19,12 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/game', [GameController::class, 'index'])->name('game');
+    Route::post('/game/advance', [GameController::class, 'advance'])->name('game.advance');
+    Route::post('/game/bonus', [GameController::class, 'confirmBonus'])->name('game.bonus');
+    Route::post('/game/reroll', [GameController::class, 'reroll'])->name('game.reroll');
+    Route::post('/game/bag/use', [GameController::class, 'useBagItem'])->name('game.bag.use');
+    Route::post('/game/combine', [GameController::class, 'combine'])->name('game.combine');
+    Route::post('/game/reset', [GameController::class, 'reset'])->name('game.reset');
     Route::get('/dashboard', fn () => redirect()->route('game'))->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });

@@ -3,6 +3,7 @@
 .env
 .env.backup
 .env.production
+.env.testing
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -16,6 +17,9 @@
 /public/build
 /public/hot
 /public/storage
+/docker-data/**
+!/docker-data/.gitkeep
+!/docker-data/gcs/.gitkeep
 /storage/*.key
 /storage/pail
 /vendor

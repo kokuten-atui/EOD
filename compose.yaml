@@ -1,0 +1,417 @@
+name: ${COMPOSE_PROJECT_NAME:-eod-dev}
+
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            args:
+                APP_UID: ${APP_UID:-1000}
+                APP_GID: ${APP_GID:-1000}
+        image: eod-local/app:php-8.4.13
+        init: true
+        working_dir: /var/www/html
+        ports:
+            - "127.0.0.1:${APP_PORT:-8080}:8080"
+        volumes:
+            - .:/var/www/html
+        environment:
+            APP_NAME: ${APP_NAME:-EOD}
+            APP_ENV: ${APP_ENV:-local}
+            APP_DEBUG: ${APP_DEBUG:-true}
+            APP_URL: ${APP_URL:-http://localhost:8080}
+            APP_LOCALE: ${APP_LOCALE:-ja}
+            APP_FALLBACK_LOCALE: ${APP_FALLBACK_LOCALE:-ja}
+            APP_FAKER_LOCALE: ${APP_FAKER_LOCALE:-ja_JP}
+            LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+            LOG_LEVEL: ${LOG_LEVEL:-debug}
+            BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+            DB_CONNECTION: mysql
+            DB_HOST: tidb
+            DB_PORT: 4000
+            DB_DATABASE: ${DB_DATABASE:-eod}
+            DB_USERNAME: ${DB_APP_USER:-eod_app}
+            DB_PASSWORD: ${DB_APP_PASSWORD:-eod-local-only}
+            DB_URL: ""
+            DB_CHARSET: utf8mb4
+            REDIS_CLIENT: phpredis
+            REDIS_CLUSTER: redis
+            REDIS_NODE_1_HOST: redis-1
+            REDIS_NODE_2_HOST: redis-2
+            REDIS_NODE_3_HOST: redis-3
+            REDIS_PORT: 6379
+            CACHE_STORE: redis
+            SESSION_DRIVER: redis
+            QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
+            XDEBUG_MODE: ${XDEBUG_MODE:-off}
+            MAIL_MAILER: smtp
+            MAIL_HOST: mailpit
+            MAIL_PORT: 1025
+            MAIL_USERNAME: ${MAIL_USERNAME:-local}
+            MAIL_PASSWORD: ${MAIL_PASSWORD:-local}
+            MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-developer@example.test}
+            MAIL_FROM_NAME: ${MAIL_FROM_NAME:-EOD Local}
+            SENDGRID_API_KEY: ${SENDGRID_API_KEY:-SG.local-development-key}
+            SENDGRID_API_BASE_URL: http://sendgrid-mock:8080/v3
+            KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+            PUBSUB_EMULATOR_HOST: pubsub:8085
+            GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-local-dev}
+            STORAGE_EMULATOR_HOST: http://fake-gcs:4443
+        depends_on:
+            tidb-init:
+                condition: service_completed_successfully
+            redis-cluster-init:
+                condition: service_completed_successfully
+        restart: unless-stopped
+
+    pd:
+        image: pingcap/pd:v8.5.4
+        command:
+            - --name=pd
+            - --data-dir=/data
+            - --client-urls=http://0.0.0.0:2379
+            - --advertise-client-urls=http://pd:2379
+            - --peer-urls=http://0.0.0.0:2380
+            - --advertise-peer-urls=http://pd:2380
+            - --initial-cluster=pd=http://pd:2380
+        volumes:
+            - tidb-pd-data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:2379/pd/api/v1/health >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+        restart: unless-stopped
+
+    tikv:
+        image: pingcap/tikv:v8.5.4
+        command:
+            - --addr=0.0.0.0:20160
+            - --advertise-addr=tikv:20160
+            - --status-addr=0.0.0.0:20180
+            - --advertise-status-addr=tikv:20180
+            - --data-dir=/data
+            - --pd=pd:2379
+        volumes:
+            - tidb-tikv-data:/data
+        depends_on:
+            pd:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:20180/status >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+        restart: unless-stopped
+
+    tiflash:
+        build:
+            context: ./docker/tiflash
+            dockerfile: Dockerfile
+        image: eod-local/tiflash:v8.5.4
+        command: ["--config-file", "/config.toml"]
+        volumes:
+            - tidb-tiflash-data:/data
+            - ./docker/tiflash/tiflash.toml:/config.toml:ro
+        depends_on:
+            pd:
+                condition: service_healthy
+            tikv:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8234/metrics"]
+            interval: 15s
+            timeout: 5s
+            retries: 20
+            start_period: 60s
+        restart: unless-stopped
+
+    tidb:
+        build:
+            context: ./docker/tidb
+            dockerfile: Dockerfile
+        image: eod-local/tidb:v8.5.4
+        command:
+            - --store=tikv
+            - --path=pd:2379
+            - --advertise-address=tidb
+            - --status=10080
+        ports:
+            - "127.0.0.1:${TIDB_PORT:-4000}:4000"
+            - "127.0.0.1:${TIDB_STATUS_PORT:-10080}:10080"
+        depends_on:
+            pd:
+                condition: service_healthy
+            tikv:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:10080/status"]
+            interval: 10s
+            timeout: 5s
+            retries: 20
+            start_period: 45s
+        restart: unless-stopped
+
+    tidb-init:
+        image: mysql:8.4.4
+        entrypoint: ["/bin/sh", "/docker-init/create-databases.sh"]
+        environment:
+            APP_DB_NAME: ${DB_DATABASE:-eod}
+            TEST_DB_NAME: eod_test
+            DB_APP_USER: ${DB_APP_USER:-eod_app}
+            DB_APP_PASSWORD: ${DB_APP_PASSWORD:-eod-local-only}
+        volumes:
+            - ./docker/tidb/create-databases.sh:/docker-init/create-databases.sh:ro
+        depends_on:
+            tidb:
+                condition: service_healthy
+        restart: "no"
+
+    redis-1:
+        image: redis:7.0.15-alpine3.20
+        command: ["redis-server", "--port", "6379", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes", "--protected-mode", "no"]
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        restart: unless-stopped
+
+    redis-2:
+        image: redis:7.0.15-alpine3.20
+        command: ["redis-server", "--port", "6379", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes", "--protected-mode", "no"]
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        restart: unless-stopped
+
+    redis-3:
+        image: redis:7.0.15-alpine3.20
+        command: ["redis-server", "--port", "6379", "--cluster-enabled", "yes", "--cluster-config-file", "nodes.conf", "--cluster-node-timeout", "5000", "--appendonly", "yes", "--protected-mode", "no"]
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        restart: unless-stopped
+
+    redis-cluster-init:
+        image: redis:7.0.15-alpine3.20
+        entrypoint: ["/bin/sh", "/docker-init/create-cluster.sh"]
+        volumes:
+            - ./docker/redis/create-cluster.sh:/docker-init/create-cluster.sh:ro
+        depends_on:
+            redis-1:
+                condition: service_healthy
+            redis-2:
+                condition: service_healthy
+            redis-3:
+                condition: service_healthy
+        restart: "no"
+
+    kafka:
+        image: apache/kafka:4.1.0
+        profiles: [kafka]
+        environment:
+            KAFKA_NODE_ID: 1
+            KAFKA_PROCESS_ROLES: broker,controller
+            KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+            KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-9094}
+            KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+            KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+            KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+            KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+            KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+            KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+            KAFKA_NUM_PARTITIONS: 1
+            KAFKA_LOG_DIRS: /var/lib/kafka/data
+            CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+        ports:
+            - "127.0.0.1:${KAFKA_PORT:-9094}:9094"
+        healthcheck:
+            test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+            interval: 10s
+            timeout: 10s
+            retries: 12
+            start_period: 30s
+        restart: unless-stopped
+
+    kafka-ui:
+        image: provectuslabs/kafka-ui:v0.7.2
+        profiles: [kafka]
+        environment:
+            DYNAMIC_CONFIG_ENABLED: "true"
+            KAFKA_CLUSTERS_0_NAME: eod-local
+            KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+        ports:
+            - "127.0.0.1:${KAFKA_UI_PORT:-8083}:8080"
+        depends_on:
+            kafka:
+                condition: service_healthy
+        restart: unless-stopped
+
+    pubsub:
+        image: gcr.io/google.com/cloudsdktool/google-cloud-cli:489.0.0-emulators
+        profiles: [cloud]
+        entrypoint: ["gcloud"]
+        command:
+            - emulators
+            - pubsub
+            - start
+            - --host-port=0.0.0.0:8085
+            - --project=${GOOGLE_CLOUD_PROJECT:-local-dev}
+        ports:
+            - "127.0.0.1:${PUBSUB_PORT:-8085}:8085"
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8085/v1/projects/${GOOGLE_CLOUD_PROJECT:-local-dev}/topics >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+        restart: unless-stopped
+
+    fake-gcs:
+        image: fsouza/fake-gcs-server:1.52.3
+        profiles: [cloud]
+        user: "${APP_UID:-1000}:${APP_GID:-1000}"
+        command:
+            - -scheme
+            - http
+            - -host
+            - 0.0.0.0
+            - -port
+            - "4443"
+            - -backend
+            - filesystem
+            - -filesystem-root
+            - /data
+        ports:
+            - "127.0.0.1:${FAKE_GCS_PORT:-4443}:4443"
+        volumes:
+            - ./docker-data/gcs:/data
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:4443/storage/v1/b >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 10s
+        restart: unless-stopped
+
+    mailpit:
+        image: axllent/mailpit:v1.22.3
+        profiles: [mail]
+        environment:
+            MP_SMTP_AUTH_ACCEPT_ANY: "1"
+            MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+            MP_MAX_MESSAGES: 500
+        ports:
+            - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+            - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
+        healthcheck:
+            test: ["CMD", "/mailpit", "readyz"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+        restart: unless-stopped
+
+    sendgrid-mock:
+        image: wiremock/wiremock:3.13.1
+        profiles: [mail]
+        command: ["--global-response-templating"]
+        ports:
+            - "127.0.0.1:${SENDGRID_MOCK_PORT:-8086}:8080"
+        volumes:
+            - ./docker/wiremock/mappings:/home/wiremock/mappings:ro
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/__admin/mappings >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+        restart: unless-stopped
+
+    phpmyadmin:
+        image: phpmyadmin:5.2.2-apache
+        profiles: [tools]
+        environment:
+            PMA_HOST: tidb
+            PMA_PORT: 4000
+            PMA_ARBITRARY: 0
+        ports:
+            - "127.0.0.1:${PHPMYADMIN_PORT:-8081}:80"
+        healthcheck:
+            test: ["CMD-SHELL", "php -r '$$socket = @fsockopen(\"127.0.0.1\", 80); exit($$socket === false ? 1 : 0);'"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+        depends_on:
+            tidb:
+                condition: service_healthy
+        restart: unless-stopped
+
+    redis-commander:
+        build:
+            context: ./docker/redis-commander
+            dockerfile: Dockerfile
+        image: eod-local/redis-commander:0.9.0-node-24.8.0
+        profiles: [tools]
+        environment:
+            CLUSTERS: redis-1:6379,redis-2:6379,redis-3:6379
+            IS_CLUSTER: "1"
+        ports:
+            - "127.0.0.1:${REDIS_COMMANDER_PORT:-8082}:8081"
+        healthcheck:
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081').then(() => process.exit(0)).catch(() => process.exit(1))"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+        depends_on:
+            redis-cluster-init:
+                condition: service_completed_successfully
+        restart: unless-stopped
+
+    node:
+        build:
+            context: .
+            dockerfile: docker/node/Dockerfile
+            args:
+                APP_UID: ${APP_UID:-1000}
+                APP_GID: ${APP_GID:-1000}
+        image: eod-local/node:24.8.0-pnpm-11.0.0
+        profiles: [assets]
+        working_dir: /var/www/html
+        command: ["sh", "-lc", "pnpm install --no-frozen-lockfile && pnpm run dev -- --host 0.0.0.0 --port 5173"]
+        ports:
+            - "127.0.0.1:${VITE_PORT:-5173}:5173"
+        volumes:
+            - .:/var/www/html
+        healthcheck:
+            test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:5173').then(() => process.exit(0)).catch(() => process.exit(1))\""]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
+
+networks:
+    default:
+        name: ${COMPOSE_PROJECT_NAME:-eod-dev}-network
+        driver: bridge
+
+volumes:
+    tidb-pd-data:
+        name: ${COMPOSE_PROJECT_NAME:-eod-dev}-tidb-pd
+        driver: local
+    tidb-tikv-data:
+        name: ${COMPOSE_PROJECT_NAME:-eod-dev}-tidb-tikv
+        driver: local
+    tidb-tiflash-data:
+        name: ${COMPOSE_PROJECT_NAME:-eod-dev}-tidb-tiflash
+        driver: local

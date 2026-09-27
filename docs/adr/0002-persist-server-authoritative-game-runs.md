@@ -98,3 +98,10 @@ MySQL には、マスタデータとユーザーに紐付く次のデータを�
 - Related files, PR, or commit: `docs/adr/0001-laravel-blade-mysql-eod.md`、`docs/adr/0002-persist-server-authoritative-game-runs.md`。
 - Verification: `GameController` が現時点で記録表示のみであること、ゲーム操作用の POST ルートとゲームルールサービスが未実装であること、PHP シーダーのマスタ配列が空であることを確認した。
 - Follow-up: `game_runs` の migration・モデル・関連付け、マスタデータ移植、ゲームルールサービス、POST ルート、Blade 画面、ダーク UI、ゲーム動作テストを実装する。
+
+### 2026-09-06 実装開始
+
+- Change: `game_runs` と `survival_records.game_run_id` の migration、`GameRun` モデル、ユーザーごとのラン再開、ターン番号による競合拒否、サーバー側のゲームルールサービス、乱数抽象化、ゲーム操作 POST ルートを追加した。アイテム・フィールドプール・レシピの PHP マスタデータを投入し、同じ出力を持つ別レシピを素材組み合わせ単位で保持できるよう `recipes.source_key` を追加した。
+- Related files, PR, or commit: `app/Services/GameService.php`、`app/Services/GameRandomizer.php`、`app/Http/Controllers/GameController.php`、`routes/web.php`、`database/migrations/2026_09_06_000000_create_game_runs_table.php`、`database/migrations/2026_09_06_000001_add_source_key_to_recipes_table.php`、`database/migrations/2026_09_06_000002_add_game_run_id_to_survival_records_table.php`、`database/seeders/data/`、`resources/views/game/`、`public/css/eod.css`、`tests/Feature/GameTest.php`。
+- Verification: `git diff --check` は成功した。変更対象の CSS、マスタ配列、乱数クラス、Feature テスト、ADR はエディタ診断で確認した。ゲーム開始、日次行動、途中ラン再開、古いターン拒否、バッグ使用、30 日ボーナス待ち、調合、死亡記録の重複防止、再挑戦制限を Feature テストへ追加した。PHPUnit、Artisan migration、seed、Pint は実行環境に PHP CLI が存在せず、テストランナーからもテストを検出できなかったため未実行である。
+- Follow-up: PHP 8.2 以上と SQLite 拡張または MySQL を用意し、`php artisan migrate:fresh --seed`、`php artisan test`、Pint、ブラウザでのログイン・ゲーム操作・途中ラン再開を実行確認する。特にレシピ重複、ターン競合、死亡記録の冪等性、MySQL の JSON と外部キー挙動を確認する。
