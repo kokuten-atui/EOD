@@ -6,16 +6,14 @@ use App\Models\Item;
 use App\Models\Recipe;
 use App\Services\GameService;
 use App\Services\GameTurnMismatch;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 use LogicException;
 
 class GameController extends Controller
 {
-    public function __construct(private readonly GameService $gameService)
-    {
-    }
+    public function __construct(private readonly GameService $gameService) {}
 
     public function index(Request $request): View
     {

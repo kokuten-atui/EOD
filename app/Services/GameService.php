@@ -31,9 +31,7 @@ class GameService
 
     private const BONUSES = ['hunger', 'health', 'bag', 'dangerLuck', 'goodLuck', 'reroll'];
 
-    public function __construct(private readonly GameRandomizer $randomizer)
-    {
-    }
+    public function __construct(private readonly GameRandomizer $randomizer) {}
 
     public function startOrResume(User $user): GameRun
     {

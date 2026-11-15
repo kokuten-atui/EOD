@@ -62,7 +62,7 @@ class RecipeSeeder extends Seeder
                     });
             }
 
-            $recipe ??= new Recipe();
+            $recipe ??= new Recipe;
             $recipe->fill([
                 'source_key' => $sourceKey,
                 'output_item_id' => $outputItem->id,

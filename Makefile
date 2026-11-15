@@ -29,7 +29,7 @@ test:
 	$(COMPOSE) exec app php artisan test
 
 analyse:
-	$(COMPOSE) exec app phpstan analyse --configuration=phpstan.neon
+	$(COMPOSE) exec app phpstan analyse --configuration=phpstan.neon --memory-limit=1G
 
 format-php:
 	$(COMPOSE) exec app vendor/bin/pint
