@@ -1,0 +1,31 @@
+name: Setup EOD stack
+description: .env を作り、docker compose でアプリ・MySQL・Redis を起動して Composer の依存を入れる。
+inputs:
+  profile:
+    description: 追加で起動する compose の profile（空なら profile なし）
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Prepare .env
+      shell: bash
+      run: |
+        cp .env.example .env
+        sed -i "s/^APP_UID=.*/APP_UID=$(id -u)/; s/^APP_GID=.*/APP_GID=$(id -g)/" .env
+    - name: Build app image
+      shell: bash
+      run: docker compose build app
+    - name: Start services
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.profile }}" ]; then
+          docker compose --profile "${{ inputs.profile }}" up -d --wait
+        else
+          docker compose up -d --wait
+        fi
+    - name: Install dependencies and generate key
+      shell: bash
+      run: |
+        docker compose exec -T app composer install --no-interaction --no-progress --prefer-dist
+        docker compose exec -T app php artisan key:generate
