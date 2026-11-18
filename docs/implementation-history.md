@@ -23,7 +23,7 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 ### 2026-09-06
 
 - Change: 進行中のランをセッション限定からユーザーごとの DB 永続化へ変更し、Blade フォームと PHP のサーバー権威で元 HTML の全ゲーム機能を実装する方針を決定した。
-- Related files, PR, or commit: `docs/adr/0001-laravel-blade-mysql-eod.md`、`docs/adr/0002-persist-server-authoritative-game-runs.md`。
+- Related files, PR, or commit: `docs/adr/20260817-laravel-blade-mysql-eod.md`、`docs/adr/20260906-persist-server-authoritative-game-runs.md`。
 - Verification: `GameController` が現時点で記録表示のみであること、ゲーム操作用の POST ルートとゲームルールサービスが未実装であること、PHP シーダーのマスタ配列が空であることを確認した。
 - Follow-up: `game_runs` の migration・モデル・関連付け、マスタデータ移植、ゲームルールサービス、POST ルート、Blade 画面、ダーク UI、ゲーム動作テストを実装する。
 
