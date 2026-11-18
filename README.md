@@ -18,7 +18,7 @@ docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate --seed
 ```
 
-The app waits for the `mysql` and `redis` healthchecks. On the first start of an empty volume, the MySQL image runs `docker/mysql/initdb.d/01-create-databases.sh`, which creates the application database named by `DB_DATABASE` (default `eod`) and the fixed `eod_test` database, then grants the development-only user named by `DB_APP_USER` access to both. The app connects to `mysql:3306` with `DB_APP_USER` and `DB_APP_PASSWORD`; it never uses the MySQL root account. Init scripts run only when the data volume is empty. These are separate from a pre-existing Laravel `DB_USERNAME`/`DB_PASSWORD` pair so stale settings cannot make the app connect as root.
+The app waits for the `mysql` and `redis` healthchecks. On the first start of an empty volume, the MySQL image runs `docker/mysql/initdb.d/01-create-databases.sh`, which creates the application database named by `DB_DATABASE` (default `eod`), the fixed `eod_test` database, and the fixed `eod_e2e` database (used by the browser tests), then grants the development-only user named by `DB_APP_USER` access to all of them. The app connects to `mysql:3306` with `DB_APP_USER` and `DB_APP_PASSWORD`; it never uses the MySQL root account. Init scripts run only when the data volume is empty. These are separate from a pre-existing Laravel `DB_USERNAME`/`DB_PASSWORD` pair so stale settings cannot make the app connect as root.
 
 For a new, empty repository that does not yet contain Laravel, create the Laravel 12 project with a temporary Composer container. Run this before adding the Docker development files:
 
@@ -41,6 +41,7 @@ With Make installed, `make build`, `make up`, `make down`, `make status`, and `m
 make composer ARGS="require vendor/package"
 make artisan ARGS="migrate --seed"
 make test
+make e2e
 make analyse
 make format-php
 make check-format-php
@@ -78,6 +79,34 @@ docker compose exec app php artisan test
 
 Healthy long-running services show `healthy` in `docker compose ps`. `mysql` and `redis` should both show `healthy` before `app` starts.
 
+## E2E tests (Laravel Dusk)
+
+Browser tests live in `tests/Browser` and run with Laravel Dusk against a Selenium Chromium container. They use their own `app-e2e` service (profile `e2e`), which serves the app with `APP_ENV=testing`, the `eod_e2e` database, and Redis database 2 for sessions. Dusk (inside `app-e2e`) and the Apache the browser talks to both use `eod_e2e`, so the tests can prepare game states directly in the database. `phpunit.dusk.xml` defines the `Browser` suite. Tables are truncated and the master data is re-seeded before each test (`DatabaseTruncation`), so the run can be repeated.
+
+```sh
+make e2e
+make e2e ARGS="--filter=GameOverAndResetTest"
+# without Make
+docker compose --profile e2e up -d --wait app-e2e selenium
+docker compose --profile e2e exec app-e2e php artisan dusk
+```
+
+The first run applies `migrate:fresh` to `eod_e2e`. On failure, screenshots and console logs are written to `tests/Browser/screenshots` and `tests/Browser/console` (git-ignored). Without `--profile e2e`, `docker compose up -d` does not start `app-e2e` or `selenium`.
+
+### Volumes created before `eod_e2e` existed
+
+Init scripts run only on an empty data volume, so an existing `eod-dev-mysql` volume has no `eod_e2e`. Either recreate the volume (destroys all MySQL data: `docker compose down --volumes`), or create the database in place without losing data:
+
+```sh
+docker compose exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS eod_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON eod_e2e.* TO '"'"'eod_app'"'"'@'"'"'%'"'"';"'
+```
+
+If you changed `DB_APP_USER`, use that name instead of `eod_app`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It uses the same Compose stack (`.github/actions/setup-stack` builds the app image, starts the services, and runs `composer install`) and has three jobs: `phpunit` (`php artisan test`), `phpstan`, and `dusk` (the `e2e` profile; screenshots and console logs are uploaded as an artifact on failure). Pint is not part of CI.
+
 ## Optional profiles
 
 Profiles are opt-in; the core stack does not start them. Each command also starts the default services:
@@ -87,6 +116,7 @@ Profiles are opt-in; the core stack does not start them. Each command also start
 | `mail` | Mailpit SMTP/UI | `docker compose --profile mail up -d` |
 | `tools` | phpMyAdmin and Redis Commander 0.9.0 | `docker compose --profile tools up -d` |
 | `assets` | Node.js 24.8.0 and pnpm 11.0.0 with Vite | `docker compose --profile assets up -d` |
+| `e2e` | `app-e2e` (Apache for browser tests) and Selenium (Chromium) | `make e2e` |
 
 Check profile health with `docker compose ps --all`. Mailpit accepts SMTP on port 1025 and provides its UI on port 8025. The app's default mailer is `log`. To send mail to Mailpit, start the `mail` profile and set `MAIL_MAILER=smtp` in `.env`.
 

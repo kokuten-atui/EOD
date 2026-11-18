@@ -2,7 +2,7 @@ COMPOSE ?= docker compose
 ARGS ?=
 SERVICE ?=
 
-.PHONY: build up down status logs composer artisan test analyse format-php check-format-php format-sql pre-commit
+.PHONY: build up down status logs composer artisan test e2e analyse format-php check-format-php format-sql pre-commit
 
 build:
 	$(COMPOSE) build app
@@ -27,6 +27,10 @@ artisan:
 
 test:
 	$(COMPOSE) exec app php artisan test
+
+e2e:
+	$(COMPOSE) --profile e2e up -d --wait app-e2e selenium
+	$(COMPOSE) --profile e2e exec app-e2e php artisan dusk $(ARGS)
 
 analyse:
 	$(COMPOSE) exec app phpstan analyse --configuration=phpstan.neon --memory-limit=1G
