@@ -17,9 +17,6 @@
 /public/build
 /public/hot
 /public/storage
-/docker-data/**
-!/docker-data/.gitkeep
-!/docker-data/gcs/.gitkeep
 /storage/*.key
 /storage/pail
 /vendor

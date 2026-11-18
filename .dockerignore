@@ -6,6 +6,5 @@ vendor
 node_modules
 public/build
 public/hot
-docker-data
 storage/logs
 .phpunit.result.cache

@@ -15,15 +15,14 @@ RUN apt-get update \
         libicu-dev \
         libjpeg62-turbo-dev \
         libonig-dev \
-        librdkafka-dev \
         libwebp-dev \
         libzip-dev \
         pkg-config \
         $PHPIZE_DEPS \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" bcmath exif gd intl mbstring opcache pcntl pdo_mysql zip \
-    && pecl install apcu-5.1.27 redis-6.2.0 rdkafka-6.0.5 xdebug-3.4.1 \
-    && docker-php-ext-enable apcu redis rdkafka xdebug \
+    && pecl install apcu-5.1.27 redis-6.2.0 xdebug-3.4.1 \
+    && docker-php-ext-enable apcu redis xdebug \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

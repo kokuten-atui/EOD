@@ -3,24 +3,6 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
-$redisClusterNodes = [
-    [
-        'host' => env('REDIS_NODE_1_HOST', 'redis-1'),
-        'port' => env('REDIS_PORT', 6379),
-        'database' => 0,
-    ],
-    [
-        'host' => env('REDIS_NODE_2_HOST', 'redis-2'),
-        'port' => env('REDIS_PORT', 6379),
-        'database' => 0,
-    ],
-    [
-        'host' => env('REDIS_NODE_3_HOST', 'redis-3'),
-        'port' => env('REDIS_PORT', 6379),
-        'database' => 0,
-    ],
-];
-
 return [
 
     /*
@@ -53,8 +35,8 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', 'tidb'),
-            'port' => env('DB_PORT', '4000'),
+            'host' => env('DB_HOST', 'mysql'),
+            'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'eod'),
             'username' => env('DB_USERNAME', 'eod_app'),
             'password' => env('DB_PASSWORD', 'eod-local-only'),
@@ -154,14 +136,26 @@ return [
         'client' => env('REDIS_CLIENT', 'phpredis'),
 
         'options' => [
-            'cluster' => env('REDIS_CLUSTER', 'redis'),
             'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-database-'),
             'persistent' => env('REDIS_PERSISTENT', false),
         ],
 
-        'clusters' => [
-            'default' => $redisClusterNodes,
-            'cache' => $redisClusterNodes,
+        'default' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', 'redis'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+        ],
+
+        'cache' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', 'redis'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_CACHE_DB', '1'),
         ],
 
     ],

@@ -33,3 +33,10 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Related files, PR, or commit: `app/Services/GameService.php`、`app/Services/GameRandomizer.php`、`app/Http/Controllers/GameController.php`、`routes/web.php`、`database/migrations/2026_09_06_000000_create_game_runs_table.php`、`database/migrations/2026_09_06_000001_add_source_key_to_recipes_table.php`、`database/migrations/2026_09_06_000002_add_game_run_id_to_survival_records_table.php`、`database/seeders/data/`、`resources/views/game/`、`public/css/eod.css`、`tests/Feature/GameTest.php`。
 - Verification: `git diff --check` は成功した。変更対象の CSS、マスタ配列、乱数クラス、Feature テスト、ADR はエディタ診断で確認した。ゲーム開始、日次行動、途中ラン再開、古いターン拒否、バッグ使用、30 日ボーナス待ち、調合、死亡記録の重複防止、再挑戦制限を Feature テストへ追加した。PHPUnit、Artisan migration、seed、Pint は実行環境に PHP CLI が存在せず、テストランナーからもテストを検出できなかったため未実行である。
 - Follow-up: PHP 8.2 以上と SQLite 拡張または MySQL を用意し、`php artisan migrate:fresh --seed`、`php artisan test`、Pint、ブラウザでのログイン・ゲーム操作・途中ラン再開を実行確認する。特にレシピ重複、ターン競合、死亡記録の冪等性、MySQL の JSON と外部キー挙動を確認する。
+
+### 2026-11-17 MySQL 8.4 への移行後の確認
+
+- Change: ローカル開発環境を TiDB・TiFlash・Redis Cluster・WireMock から MySQL 8.4 1 台と Redis 1 台へ置き換えた（ADR「7. 開発環境と公開先の前提」の 2026-11-15 追記に対応）。2026-08-22 と 2026-09-06 の記述にある SQLite での検証は当時のもので、現在は開発・テストとも MySQL 8.4（テスト DB は `eod_test`）を使い、SQLite は使わない。あわせて、未使用の `database/database.sqlite` と `docker-data` の ignore 設定を削除し、既定のメーラーを `log` に変更した（Mailpit は `mail` プロファイル起動時に `MAIL_MAILER=smtp` で使う）。
+- Related files, PR, or commit: `compose.yaml`、`.env.example`、`config/database.php`、`phpunit.xml`、`Dockerfile`、`Makefile`、`README.md`、`docker/mysql/initdb.d/01-create-databases.sh`。
+- Verification: MySQL 8.4 上で全 migration の適用を確認し、`php artisan test` で全 16 テスト（82 assertions）が成功した。コード・設定に TiDB・Redis Cluster・SendGrid への参照が残っていないことを確認した。
+- Follow-up: AWS（RDS・ElastiCache）での公開に向けた、信頼プロキシ、RDS の SSL 接続、ElastiCache の TLS・認証、本番用イメージの整備は未着手。

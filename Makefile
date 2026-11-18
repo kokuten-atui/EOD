@@ -5,7 +5,7 @@ SERVICE ?=
 .PHONY: build up down status logs composer artisan test analyse format-php check-format-php format-sql pre-commit
 
 build:
-	$(COMPOSE) build app tidb tiflash
+	$(COMPOSE) build app
 
 up:
 	$(COMPOSE) up -d
