@@ -40,3 +40,10 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Related files, PR, or commit: `compose.yaml`、`.env.example`、`config/database.php`、`phpunit.xml`、`Dockerfile`、`Makefile`、`README.md`、`docker/mysql/initdb.d/01-create-databases.sh`。
 - Verification: MySQL 8.4 上で全 migration の適用を確認し、`php artisan test` で全 16 テスト（82 assertions）が成功した。コード・設定に TiDB・Redis Cluster・SendGrid への参照が残っていないことを確認した。
 - Follow-up: AWS（RDS・ElastiCache）での公開に向けた、信頼プロキシ、RDS の SSL 接続、ElastiCache の TLS・認証、本番用イメージの整備は未着手。
+
+### 2026-11-18 Dusk による E2E テストと CI の追加
+
+- Change: Laravel Dusk の E2E テストを追加した。compose の `e2e` profile に `app-e2e` と `selenium` を置き、専用 DB `eod_e2e` で実行する。確認する場面は、認証と途中のランの再開、日次の進行とバッグ、調合と 30 日ボーナス、死亡・生存記録・リセットの 4 つ（テスト 8 件）。乱数のシードは固定せず、局面は `game_runs` を直接更新して用意する。GitHub Actions に PHPUnit・PHPStan・Dusk のジョブを追加した。設計の判断は [EOD の E2E テストを Laravel Dusk で行い、CI は docker compose 上の GitHub Actions で実行する](adr/20261118-e2e-with-dusk-and-ci-on-compose.md) に記録した。
+- Related files, PR, or commit: `compose.yaml`、`phpunit.dusk.xml`、`tests/DuskTestCase.php`、`tests/Browser/`、`.github/workflows/ci.yml`、`.github/actions/setup-stack/action.yml`、`Makefile`、`docker/mysql/initdb.d/01-create-databases.sh`、`README.md`。
+- Verification: `php artisan dusk` を 2 回続けて実行し、どちらも 8 件（43 assertions）が成功した。ブラウザでのログイン・ゲーム操作・途中のランの再開に不具合は見つからなかった（2026-09-06 の Follow-up の確認）。`php artisan test`（16 件）、PHPStan（エラー 0）、Pint も成功した。CI の workflow は YAML の構文を確認しただけで、GitHub 上ではまだ実行していない。`make e2e` は WSL に make が無いため実行していない（同じ手順を docker compose で直接実行した）。
+- Follow-up: push 後に CI が通るかを確認する。乱数で分岐する展開（毒死、引き直したあとのアイテムなど）は E2E の対象外なので、必要なら Feature テストで `GameRandomizer` を差し替えて確認する。
