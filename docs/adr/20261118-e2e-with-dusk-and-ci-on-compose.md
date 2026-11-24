@@ -1,7 +1,7 @@
 ---
 title: EOD の E2E テストを Laravel Dusk で行い、CI は docker compose 上の GitHub Actions で実行する
 task: e2e-with-dusk-and-ci-on-compose
-status: Proposed
+status: Accepted
 date: 2026-11-18
 summary: ブラウザ操作の E2E テストに Laravel Dusk を使い、compose の e2e profile（app-e2e と selenium、専用 DB eod_e2e）で実行する。乱数のシードは固定せず、乱数に左右されない値だけを確認し、特定局面は game_runs を直接更新して用意する。CI は GitHub Actions でローカルと同じ docker compose を起動し、PHPUnit・PHPStan・Dusk を実行する。
 paths:
@@ -150,7 +150,7 @@ PHP で書け、PHPUnit、ファクトリ、シーダーを共有できる。画
 |------|------------|------------|
 | CI の Docker レイヤーキャッシュ | まず実行時間を測ってから決めたい | CI を実際に動かし、時間が問題になったとき |
 | アクションをコミット SHA で固定するか | 今はタグで固定している | AWS 公開準備でセキュリティ方針を決めるとき |
-| ブランチ保護で CI を必須にするか | GitHub 側の設定で、まだ push していない | PR を運用し始めるとき |
+| ブランチ保護で CI を必須にするか | GitHub 側の設定で、運用ルールがまだ無い | PR を運用し始めるとき |
 
 ## 参考資料
 
