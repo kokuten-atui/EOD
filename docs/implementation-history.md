@@ -47,3 +47,10 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Related files, PR, or commit: `compose.yaml`、`phpunit.dusk.xml`、`tests/DuskTestCase.php`、`tests/Browser/`、`.github/workflows/ci.yml`、`.github/actions/setup-stack/action.yml`、`Makefile`、`docker/mysql/initdb.d/01-create-databases.sh`、`README.md`。
 - Verification: `php artisan dusk` を 2 回続けて実行し、どちらも 8 件（43 assertions）が成功した。ブラウザでのログイン・ゲーム操作・途中のランの再開に不具合は見つからなかった（2026-09-06 の Follow-up の確認）。`php artisan test`（16 件）、PHPStan（エラー 0）、Pint も成功した。2026-11-24 に PR #1 で GitHub Actions を初めて実行し、phpunit・phpstan・dusk の 3 ジョブとも成功した。Node.js 20 の非推奨警告が出たため、`actions/checkout` を v7.0.1、`actions/upload-artifact` を v7.0.2 に上げた。`make e2e` は WSL に make が無いため実行していない（同じ手順を docker compose で直接実行した）。
 - Follow-up: 乱数で分岐する展開（毒死、引き直したあとのアイテムなど）は E2E の対象外なので、必要なら Feature テストで `GameRandomizer` を差し替えて確認する。
+
+### 2026-11-25 CI のイメージビルドにレイヤーキャッシュを入れる
+
+- Change: CI の app イメージのビルドが、pecl.php.net の `504 Gateway Timeout`（apcu のダウンロード）で失敗した。3 つのジョブがそれぞれ毎回イメージを最初からビルドしていたため、外部へのアクセスが多かった。setup-stack のビルドを docker/build-push-action に置き換え、GitHub Actions のキャッシュ（`type=gha`、scope `eod-app`）でレイヤーを使い回すようにした。起動時は `--no-build` を付け、compose が再ビルドしないようにした。あわせて、サービスの起動に失敗したときに `docker compose ps -a` と各サービスのログを出すステップを追加した。ADR「決めていないこと」の「CI の Docker レイヤーキャッシュ」は、これで決まった。
+- Related files, PR, or commit: `.github/actions/setup-stack/action.yml`、PR #1。
+- Verification: PR #1 の CI で確認する。
+- Follow-up: 2026-11-24 に一度だけ起きた mysql の起動失敗（起動から約 6 秒で unhealthy）は原因不明のまま。再発したら、追加したログ出力で原因を調べる。
