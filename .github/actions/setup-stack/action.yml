@@ -24,6 +24,16 @@ runs:
         else
           docker compose up -d --wait
         fi
+    - name: Show service status and logs on startup failure
+      if: failure()
+      shell: bash
+      run: |
+        profile_args=()
+        if [ -n "${{ inputs.profile }}" ]; then
+          profile_args=(--profile "${{ inputs.profile }}")
+        fi
+        docker compose "${profile_args[@]}" ps -a
+        docker compose "${profile_args[@]}" logs --no-color --timestamps --tail=300
     - name: Install dependencies and generate key
       shell: bash
       run: |
