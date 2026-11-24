@@ -21,6 +21,9 @@ runs:
     # タグと build args は compose.yaml の app サービスと同じにする（up で再ビルドさせないため）。
     - name: Build app image with layer cache
       uses: docker/build-push-action@v7.4.0
+      env:
+        # ビルドの記録（.dockerbuild）を artifact として保存しない。
+        DOCKER_BUILD_RECORD_UPLOAD: "false"
       with:
         context: .
         file: Dockerfile
