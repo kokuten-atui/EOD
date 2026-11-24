@@ -53,4 +53,4 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Change: CI の app イメージのビルドが、pecl.php.net の `504 Gateway Timeout`（apcu のダウンロード）で失敗した。3 つのジョブがそれぞれ毎回イメージを最初からビルドしていたため、外部へのアクセスが多かった。setup-stack のビルドを docker/build-push-action に置き換え、GitHub Actions のキャッシュ（`type=gha`、scope `eod-app`）でレイヤーを使い回すようにした。起動時は `--no-build` を付け、compose が再ビルドしないようにした。あわせて、サービスの起動に失敗したときに `docker compose ps -a` と各サービスのログを出すステップを追加した。ADR「決めていないこと」の「CI の Docker レイヤーキャッシュ」は、これで決まった。
 - Related files, PR, or commit: `.github/actions/setup-stack/action.yml`、PR #1。
 - Verification: PR #1 の CI で確認する。
-- Follow-up: 2026-11-24 に一度だけ起きた mysql の起動失敗（起動から約 6 秒で unhealthy）は原因不明のまま。再発したら、追加したログ出力で原因を調べる。
+- Follow-up: 2026-11-24 から CI でときどき起きていた mysql の起動失敗（起動から約 6 秒で unhealthy）は、追加したログ出力で原因がわかった。`docker/mysql/initdb.d/01-create-databases.sh` が git に実行権限なし（100644）で登録されていたため、mysql の entrypoint がこのスクリプトを `source` し、スクリプトの `set -eu` が entrypoint 側にまで効いて `MYSQL_ONETIME_PASSWORD: unbound variable` で落ち、再起動を繰り返していた。ローカルでは `core.filemode=false` のため気づかなかった。git の登録を 100755 に直し、別のシェルで実行されるようにした。
