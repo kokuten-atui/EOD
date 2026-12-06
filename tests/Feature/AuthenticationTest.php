@@ -6,6 +6,7 @@ use App\Models\Item;
 use App\Models\SurvivalRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -103,9 +104,12 @@ class AuthenticationTest extends TestCase
         $this->actingAs($currentUser)
             ->get(route('game'))
             ->assertOk()
-            ->assertSee('現在のアイテム')
-            ->assertSee('4 日')
-            ->assertDontSee('別ユーザーのアイテム')
-            ->assertDontSee('99 日');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Game/Index')
+                ->has('craftedItems', 1)
+                ->where('craftedItems.0.name', '現在のアイテム')
+                ->has('survivalRecords', 1)
+                ->where('survivalRecords.0.survivalDays', 4)
+                ->where('survivalRecords.0.endReason', '疲労'));
     }
 }

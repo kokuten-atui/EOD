@@ -4,37 +4,39 @@ namespace App\Http\Controllers;
 
 use App\Models\Item;
 use App\Models\Recipe;
+use App\Services\GamePageProps;
 use App\Services\GameService;
 use App\Services\GameTurnMismatch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use LogicException;
 
 class GameController extends Controller
 {
     public function __construct(private readonly GameService $gameService) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, GamePageProps $pageProps): Response
     {
         $user = $request->user();
         $run = $this->gameService->startOrResume($user);
         $bagIds = $run->bag_item_ids ?? [];
         $itemsById = Item::query()->whereIn('id', $bagIds)->get()->keyBy('id');
 
-        return view('game.index', [
-            'run' => $run,
-            'bagItems' => collect($bagIds)->map(fn (int $itemId) => $itemsById->get($itemId)),
-            'craftedItems' => $user->craftedItems()->orderBy('name')->get(),
-            'survivalRecords' => $user->survivalRecords()
+        return Inertia::render('Game/Index', $pageProps->build(
+            $run,
+            collect($bagIds)->map(fn (int $itemId) => $itemsById->get($itemId)),
+            $user->craftedItems()->orderBy('name')->get(),
+            $user->survivalRecords()
                 ->latest('survival_days')
                 ->latest('recorded_at')
                 ->limit(10)
                 ->get(),
-            'recipes' => Recipe::query()->with(['ingredients.item', 'outputItem'])->get(),
-            'pendingBonusDay' => $this->gameService->pendingBonusDay($run),
-            'nextBonusDay' => $this->gameService->nextBonusDay($run),
-        ]);
+            Recipe::query()->with(['ingredients.item', 'outputItem'])->get(),
+            $this->gameService->pendingBonusDay($run),
+            $this->gameService->nextBonusDay($run),
+        ));
     }
 
     public function advance(Request $request): RedirectResponse

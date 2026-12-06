@@ -65,6 +65,18 @@ docker compose exec app vendor/bin/pint --test
 docker compose --profile assets run --rm node pnpm run format:sql
 ```
 
+## Frontend (Inertia.js + Svelte)
+
+The screens are Svelte 5 pages rendered through Inertia.js and built with Vite. Install and build with the `assets` profile (Node.js and pnpm on the host are not required). Browser tests (`make e2e`) and the app outside the Vite dev server need `public/build`, so build first:
+
+```bash
+docker compose --profile assets run --rm node sh -c 'pnpm install --frozen-lockfile && pnpm build'
+docker compose --profile assets run --rm node pnpm check
+docker compose --profile assets up -d
+```
+
+`pnpm build` writes `public/build` (git-ignored). `pnpm check` runs `svelte-check`. `docker compose --profile assets up -d` starts the Vite dev server on `VITE_PORT` instead (hot reload; do not keep it running together with a `public/build` you rely on, since `public/hot` takes precedence). PHPUnit does not need the build.
+
 ## Test and health checks
 
 PHPUnit is forced to use the MySQL driver, host `mysql`, port `3306`, and the separate `eod_test` database. Cache and sessions use `array` in PHPUnit; the database is never changed to SQLite. Run tests only after the normal stack is up so `eod_test` has been initialized.
@@ -115,7 +127,7 @@ Profiles are opt-in; the core stack does not start them. Each command also start
 | --- | --- | --- |
 | `mail` | Mailpit SMTP/UI | `docker compose --profile mail up -d` |
 | `tools` | phpMyAdmin and Redis Commander 0.9.0 | `docker compose --profile tools up -d` |
-| `assets` | Node.js 24.8.0 and pnpm 11.0.0 with Vite | `docker compose --profile assets up -d` |
+| `assets` | Node.js 24.8.0 and pnpm 11.0.0 with Vite (Svelte) | `docker compose --profile assets up -d` |
 | `e2e` | `app-e2e` (Apache for browser tests) and Selenium (Chromium) | `make e2e` |
 
 Check profile health with `docker compose ps --all`. Mailpit accepts SMTP on port 1025 and provides its UI on port 8025. The app's default mailer is `log`. To send mail to Mailpit, start the `mail` profile and set `MAIL_MAILER=smtp` in `.env`.

@@ -42,6 +42,6 @@ check-format-php:
 	$(COMPOSE) exec app vendor/bin/pint --test
 
 format-sql:
-	$(COMPOSE) --profile assets run --rm node sh -lc 'pnpm install --no-frozen-lockfile && pnpm run format:sql'
+	$(COMPOSE) --profile assets run --rm node sh -lc 'pnpm install --frozen-lockfile && pnpm run format:sql'
 
 pre-commit: check-format-php analyse test

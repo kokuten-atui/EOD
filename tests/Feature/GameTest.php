@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\SurvivalRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class GameTest extends TestCase
@@ -20,8 +21,11 @@ class GameTest extends TestCase
         $this->actingAs($user)
             ->get(route('game'))
             ->assertOk()
-            ->assertSee('DAYS ALIVE')
-            ->assertSee('今日の行動を選ぶ');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Game/Index')
+                ->has('run')
+                ->where('run.dayLabel', '000')
+                ->where('run.nextDayLabel', '001'));
 
         $this->assertDatabaseHas('game_runs', [
             'user_id' => $user->id,
@@ -66,8 +70,10 @@ class GameTest extends TestCase
         $this->actingAs($user)
             ->get(route('game'))
             ->assertOk()
-            ->assertSee('007')
-            ->assertSee('61%');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Game/Index')
+                ->where('run.dayLabel', '007')
+                ->where('run.hunger', 61));
 
         $this->assertSame(1, GameRun::query()->where('user_id', $user->id)->count());
         $this->assertDatabaseHas('game_runs', [

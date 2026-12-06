@@ -6,13 +6,18 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "format:sql": "find . -path ./vendor -prune -o -path ./node_modules -prune -o -type f -name '*.sql' -exec sh -c 'for file do sql-formatter \"$file\" > \"$file.tmp\" && mv \"$file.tmp\" \"$file\" || exit 1; done' sh {} +"
+        "format:sql": "find . -path ./vendor -prune -o -path ./node_modules -prune -o -type f -name '*.sql' -exec sh -c 'for file do sql-formatter \"$file\" > \"$file.tmp\" && mv \"$file.tmp\" \"$file\" || exit 1; done' sh {} +",
+        "check": "svelte-check --tsconfig ./tsconfig.json"
     },
     "devDependencies": {
-        "@tailwindcss/vite": "4.1.7",
-        "laravel-vite-plugin": "1.2.0",
-        "sql-formatter": "15.6.10",
-        "tailwindcss": "4.1.7",
-        "vite": "6.3.5"
+        "@inertiajs/svelte": "3.11.0",
+        "@sveltejs/vite-plugin-svelte": "7.3.3",
+        "@tsconfig/svelte": "5.0.9",
+        "laravel-vite-plugin": "3.2.1",
+        "sql-formatter": "15.10.0",
+        "svelte": "5.60.2",
+        "svelte-check": "4.7.9",
+        "typescript": "6.0.3",
+        "vite": "8.4.1"
     }
 }
