@@ -19,7 +19,7 @@ class DailyProgressAndBagTest extends DuskTestCase
             $bread = $this->itemId('bread');
             $this->runOf($user)->update(['current_item_id' => $bread, 'hunger' => 60]);
 
-            $browser->visit('/game')->assertSeeIn('.game-field-panel h1', '食パン');
+            $browser->visit('/game')->waitFor('.game-screen')->assertSeeIn('.game-field-panel h1', '食パン');
 
             $this->chooseOption($browser, 'get');
             $browser->press('次の日へ進む')
@@ -38,7 +38,7 @@ class DailyProgressAndBagTest extends DuskTestCase
             $user = $this->registerThroughBrowser($browser, 'use@example.test');
             $this->runOf($user)->update(['bag_item_ids' => [$this->itemId('bread')], 'day' => 4, 'hunger' => 40]);
 
-            $browser->visit('/game')
+            $browser->visit('/game')->waitFor('.game-screen')
                 ->assertSeeIn('.game-bag-item h3', '食パン')
                 ->press('使用する')
                 ->waitForText('カバンは空です')
@@ -56,7 +56,7 @@ class DailyProgressAndBagTest extends DuskTestCase
             $user = $this->registerThroughBrowser($browser, 'reroll@example.test');
             $this->runOf($user)->update(['reroll_tickets' => 1]);
 
-            $browser->visit('/game')
+            $browser->visit('/game')->waitFor('.game-screen')
                 ->press('引き直す')
                 ->waitForText('引き直しました。')
                 ->assertSee('引き直し券 0枚');

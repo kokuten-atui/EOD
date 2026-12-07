@@ -52,8 +52,9 @@ runs:
         fi
         docker compose "${profile_args[@]}" ps -a
         docker compose "${profile_args[@]}" logs --no-color --timestamps --tail=300
-    - name: Install dependencies and generate key
+    - name: Install dependencies and generate keys
       shell: bash
       run: |
         docker compose exec -T app composer install --no-interaction --no-progress --prefer-dist
         docker compose exec -T app php artisan key:generate
+        docker compose exec -T app php artisan jwt:secret --force

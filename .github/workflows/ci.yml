@@ -31,6 +31,22 @@ jobs:
       - name: PHPStan
         run: docker compose exec -T app phpstan analyse --configuration=phpstan.neon --memory-limit=1G
 
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^APP_UID=.*/APP_UID=$(id -u)/; s/^APP_GID=.*/APP_GID=$(id -g)/" .env
+      - name: Install dependencies
+        run: docker compose --profile assets run --rm node pnpm install --frozen-lockfile
+      - name: Type check (svelte-check)
+        run: docker compose --profile assets run --rm node pnpm check
+      - name: Build
+        run: docker compose --profile assets run --rm node pnpm build
+
   dusk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -39,6 +55,8 @@ jobs:
       - uses: ./.github/actions/setup-stack
         with:
           profile: e2e
+      - name: Build frontend assets
+        run: docker compose --profile assets run --rm node sh -c 'pnpm install --frozen-lockfile && pnpm build'
       - name: Dusk
         run: docker compose --profile e2e exec -T app-e2e php artisan dusk
       - name: Show service logs on failure

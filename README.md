@@ -15,6 +15,7 @@ docker compose build app
 docker compose up -d
 docker compose exec app composer install --no-interaction
 docker compose exec app php artisan key:generate
+docker compose exec app php artisan jwt:secret
 docker compose exec app php artisan migrate --seed
 ```
 
@@ -65,6 +66,27 @@ docker compose exec app vendor/bin/pint --test
 docker compose --profile assets run --rm node pnpm run format:sql
 ```
 
+## Frontend (Svelte SPA) and authentication
+
+The screens (`/login`, `/register`, `/game`) are a Svelte 5 single-page app built with Vite. Laravel serves the same `app.blade.php` for those URLs, and a small history-API router in `src/svelte/lib/router.svelte.ts` picks the screen. The SPA talks to the JSON API in `routes/api.php`.
+
+Authentication uses JWT (`php-open-source-saver/jwt-auth`; `JWT_SECRET` in `.env`, created by `php artisan jwt:secret`). Both tokens are JWTs distinguished by a `typ` claim:
+
+- Access token (`typ=access`, 15 minutes): returned in the JSON body, kept only in JavaScript memory, and sent as `Authorization: Bearer`. The game API (`GET /api/game`, `POST /api/game/{advance,bonus,reroll,bag/use,combine,reset}`) accepts nothing else.
+- Refresh token (`typ=refresh`, 14 days): an `HttpOnly`, `SameSite=Strict` cookie named `refresh_token` scoped to `/api/auth` (`Secure` over https). `POST /api/auth/refresh` (which requires the `X-Requested-With: XMLHttpRequest` header) issues a new pair and blacklists the used refresh token. The SPA calls it on start-up to restore the login and again when it receives a 401.
+
+Auth endpoints: `POST /api/auth/register`, `/login`, `/refresh`, `/logout`. The blacklist uses the default cache store (Redis).
+
+The frontend is built with Vite. Install and build with the `assets` profile (Node.js and pnpm on the host are not required). Browser tests (`make e2e`) and the app outside the Vite dev server need `public/build`, so build first:
+
+```bash
+docker compose --profile assets run --rm node sh -c 'pnpm install --frozen-lockfile && pnpm build'
+docker compose --profile assets run --rm node pnpm check
+docker compose --profile assets up -d
+```
+
+`pnpm build` writes `public/build` (git-ignored). `pnpm check` runs `svelte-check`. `docker compose --profile assets up -d` starts the Vite dev server on `VITE_PORT` instead (hot reload; do not keep it running together with a `public/build` you rely on, since `public/hot` takes precedence). PHPUnit does not need the build.
+
 ## Test and health checks
 
 PHPUnit is forced to use the MySQL driver, host `mysql`, port `3306`, and the separate `eod_test` database. Cache and sessions use `array` in PHPUnit; the database is never changed to SQLite. Run tests only after the normal stack is up so `eod_test` has been initialized.
@@ -105,7 +127,7 @@ If you changed `DB_APP_USER`, use that name instead of `eod_app`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It uses the same Compose stack (`.github/actions/setup-stack` builds the app image, starts the services, and runs `composer install`) and has three jobs: `phpunit` (`php artisan test`), `phpstan`, and `dusk` (the `e2e` profile; screenshots and console logs are uploaded as an artifact on failure). Pint is not part of CI.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It uses the same Compose stack (`.github/actions/setup-stack` builds the app image, starts the services, and runs `composer install`, `key:generate` and `jwt:secret`) and has three jobs: `phpunit` (`php artisan test`), `phpstan`, and `dusk` (the `e2e` profile; screenshots and console logs are uploaded as an artifact on failure). Pint is not part of CI.
 
 ## Optional profiles
 
@@ -115,7 +137,7 @@ Profiles are opt-in; the core stack does not start them. Each command also start
 | --- | --- | --- |
 | `mail` | Mailpit SMTP/UI | `docker compose --profile mail up -d` |
 | `tools` | phpMyAdmin and Redis Commander 0.9.0 | `docker compose --profile tools up -d` |
-| `assets` | Node.js 24.8.0 and pnpm 11.0.0 with Vite | `docker compose --profile assets up -d` |
+| `assets` | Node.js 24.8.0 and pnpm 11.0.0 with Vite (Svelte) | `docker compose --profile assets up -d` |
 | `e2e` | `app-e2e` (Apache for browser tests) and Selenium (Chromium) | `make e2e` |
 
 Check profile health with `docker compose ps --all`. Mailpit accepts SMTP on port 1025 and provides its UI on port 8025. The app's default mailer is `log`. To send mail to Mailpit, start the `mail` profile and set `MAIL_MAILER=smtp` in `.env`.

@@ -22,7 +22,7 @@ class CraftingAndBonusTest extends DuskTestCase
                 'bag_item_ids' => [$this->itemId('rawMeat'), $this->itemId('lighter')],
             ]);
 
-            $browser->visit('/game')
+            $browser->visit('/game')->waitFor('.game-screen')
                 ->check('slots[]', '0')
                 ->check('slots[]', '1')
                 ->press('調合する')
@@ -44,7 +44,7 @@ class CraftingAndBonusTest extends DuskTestCase
             $this->runOf($user)->update(['day' => 29, 'hunger' => 90, 'health' => 90]);
             $maxBag = $this->runOf($user)->max_bag;
 
-            $browser->visit('/game')
+            $browser->visit('/game')->waitFor('.game-screen')
                 ->assertSee('このボーナスを選ぶ')
                 ->assertButtonDisabled('次の日へ進む');
 

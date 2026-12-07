@@ -21,7 +21,7 @@ class GameOverAndResetTest extends DuskTestCase
             // 寝ると空腹が 15 以上減るので、5 なら必ず餓死する。
             $this->runOf($user)->update(['hunger' => 5, 'health' => 80]);
 
-            $browser->visit('/game');
+            $browser->visit('/game')->waitFor('.game-screen');
             $this->chooseOption($browser, 'rest');
             $browser->press('次の日へ進む')
                 ->waitFor('.game-over-panel')

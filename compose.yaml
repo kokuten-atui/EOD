@@ -221,7 +221,7 @@ services:
         image: eod-local/node:24.8.0-pnpm-11.0.0
         profiles: [assets]
         working_dir: /var/www/html
-        command: ["sh", "-lc", "pnpm install --no-frozen-lockfile && pnpm run dev -- --host 0.0.0.0 --port 5173"]
+        command: ["sh", "-lc", "pnpm install --frozen-lockfile && pnpm run dev -- --host 0.0.0.0 --port 5173"]
         ports:
             - "127.0.0.1:${VITE_PORT:-5173}:5173"
         volumes:
