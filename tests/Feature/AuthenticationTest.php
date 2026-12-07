@@ -151,6 +151,24 @@ class AuthenticationTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_an_access_token_is_read_only_from_the_authorization_header(): void
+    {
+        $this->createSurvivor();
+        $accessToken = $this->login()->json('access_token');
+
+        $this->forgetAuthState();
+        $this->getJson('/api/game?token='.$accessToken)->assertUnauthorized();
+
+        $this->forgetAuthState();
+        $this->withCredentials()
+            ->withUnencryptedCookie('token', $accessToken)
+            ->getJson('/api/game')
+            ->assertUnauthorized();
+
+        $this->forgetAuthState();
+        $this->withToken($accessToken)->getJson('/api/game')->assertOk();
+    }
+
     public function test_a_refresh_without_the_ajax_header_is_rejected(): void
     {
         $this->createSurvivor();
