@@ -1,11 +1,17 @@
 <script lang="ts">
-    import { Form, Link, page } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
-    import type { SharedProps } from '../types';
+    import { logout, session } from '../lib/auth.svelte';
+    import { navigate } from '../lib/router.svelte';
 
     let { title, children }: { title: string; children: Snippet } = $props();
 
-    const user = $derived((page.props as unknown as SharedProps).auth.user);
+    const user = $derived(session.user);
+
+    async function submitLogout(event: SubmitEvent): Promise<void> {
+        event.preventDefault();
+        await logout();
+        navigate('/login');
+    }
 </script>
 
 <svelte:head>
@@ -13,16 +19,16 @@
 </svelte:head>
 
 <header class="site-header">
-    <Link class="brand" href={user ? '/game' : '/login'}>
+    <a class="brand" href={user ? '/game' : '/login'}>
         <span class="brand-mark">E</span>
         <span>EOD</span>
-    </Link>
+    </a>
     {#if user}
         <div class="account-bar">
             <span>{user.name}</span>
-            <Form action="/logout" method="post">
+            <form onsubmit={submitLogout}>
                 <button class="text-button" type="submit">ログアウト</button>
-            </Form>
+            </form>
         </div>
     {/if}
 </header>

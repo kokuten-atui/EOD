@@ -1,14 +1,26 @@
-export type FlashMessages = {
-    game_success: string | null;
-    game_message: string | null;
-    game_warning: string | null;
-    game_danger: string | null;
+export type AuthUser = { name: string };
+
+export type AuthResponse = {
+    access_token: string;
+    token_type: 'bearer';
+    expires_in: number;
+    user: AuthUser;
 };
 
-export type SharedProps = {
-    auth: { user: { name: string } | null };
-    flash: FlashMessages;
-    errors: Record<string, string>;
+export type ValidationErrorResponse = {
+    message: string;
+    errors: Record<string, string[]>;
+};
+
+/** 画面に出すメッセージ。tone は success / message が成功、warning が警告、danger が危険の表示になる。 */
+export type GameMessage = {
+    tone: 'success' | 'message' | 'warning' | 'danger';
+    text: string;
+};
+
+export type GameActionResponse = {
+    message: GameMessage;
+    game: GameIndexProps;
 };
 
 export type BonusOption = { key: string; name: string; detail: string };

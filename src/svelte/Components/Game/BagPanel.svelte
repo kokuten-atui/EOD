@@ -1,9 +1,11 @@
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
     import type { GameIndexProps } from '../../types';
+    import { useGameActions } from '../../lib/gameActions';
     import RecipeDirectory from './RecipeDirectory.svelte';
 
     let { run, bagItems, recipeSummary, recipeGroups }: Pick<GameIndexProps, 'run' | 'bagItems' | 'recipeSummary' | 'recipeGroups'> = $props();
+
+    const actions = useGameActions();
 </script>
 
 <section class="game-bag-panel" aria-label="カバン">
@@ -14,9 +16,9 @@
         </div>
         <span>{run.bagCount} / {run.maxBag}</span>
     </div>
-    <Form id="combine-form" action="/game/combine" method="post">
+    <form id="combine-form" onsubmit={(event) => actions.submit('/api/game/combine', event)}>
         <input type="hidden" name="turn" value={run.turn}>
-    </Form>
+    </form>
     {#if run.bagCount === 0}
         <p class="game-empty-state">カバンは空です。まずは何かを取得してください。</p>
     {:else}
@@ -33,11 +35,11 @@
                     <h3>{bagItem.name}</h3>
                     <p>{bagItem.description}</p>
                     <div class="game-bag-meta">{bagItem.meta}</div>
-                    <Form action="/game/bag/use" method="post">
+                    <form onsubmit={(event) => actions.submit('/api/game/bag/use', event)}>
                         <input type="hidden" name="slot" value={bagItem.slot}>
                         <input type="hidden" name="turn" value={run.turn}>
                         <button class="game-secondary-button" type="submit" disabled={run.gameOver}>使用する</button>
-                    </Form>
+                    </form>
                 </article>
             {/each}
         </div>

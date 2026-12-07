@@ -1,8 +1,10 @@
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
     import type { GameIndexProps } from '../../types';
+    import { useGameActions } from '../../lib/gameActions';
 
     let { run, pendingBonusLabel, bonusOptions }: Pick<GameIndexProps, 'run' | 'pendingBonusLabel' | 'bonusOptions'> = $props();
+
+    const actions = useGameActions();
 </script>
 
 <section class="game-bonus-panel" aria-label="日数ボーナス">
@@ -14,7 +16,7 @@
         <span>DAY {pendingBonusLabel}</span>
     </div>
     <p class="game-panel-copy">次の行動を始める前に、ひとつだけボーナスを選んでください。</p>
-    <Form action="/game/bonus" method="post">
+    <form onsubmit={(event) => actions.submit('/api/game/bonus', event)}>
         <input type="hidden" name="turn" value={run.turn}>
         <div class="game-bonus-options">
             {#each bonusOptions as option (option.key)}
@@ -26,5 +28,5 @@
             {/each}
         </div>
         <button class="game-primary-button" type="submit">このボーナスを選ぶ</button>
-    </Form>
+    </form>
 </section>

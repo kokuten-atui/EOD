@@ -1,8 +1,10 @@
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
     import type { GameIndexProps } from '../../types';
+    import { useGameActions } from '../../lib/gameActions';
 
     let { run, pendingBonusDay }: Pick<GameIndexProps, 'run' | 'pendingBonusDay'> = $props();
+
+    const actions = useGameActions();
 </script>
 
 <section class="game-action-panel" aria-label="行動選択">
@@ -13,7 +15,7 @@
         </div>
         <span>{run.gameOver ? 'RUN ENDED' : 'RUN LIVE'}</span>
     </div>
-    <Form action="/game/advance" method="post">
+    <form onsubmit={(event) => actions.submit('/api/game/advance', event)}>
         <input type="hidden" name="turn" value={run.turn}>
         <div class="game-action-options">
             <label>
@@ -36,5 +38,5 @@
             <p>食べるか取得するか寝ると、1日が進みます。連続スルー：{run.passes}回。</p>
             <button class="game-primary-button" type="submit" disabled={run.gameOver || !!pendingBonusDay}>次の日へ進む</button>
         </div>
-    </Form>
+    </form>
 </section>

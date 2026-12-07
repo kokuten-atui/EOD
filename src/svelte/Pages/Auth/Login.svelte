@@ -1,9 +1,47 @@
 <script lang="ts">
-    import { Form, Link, page } from '@inertiajs/svelte';
     import AppLayout from '../../Layouts/AppLayout.svelte';
-    import type { SharedProps } from '../../types';
+    import { api } from '../../lib/api';
+    import { setSession } from '../../lib/auth.svelte';
+    import { navigate } from '../../lib/router.svelte';
+    import type { AuthResponse, ValidationErrorResponse } from '../../types';
 
-    const errors = $derived(Object.values((page.props as unknown as SharedProps).errors ?? {}));
+    let email = $state('');
+    let password = $state('');
+
+    let errors = $state<string[]>([]);
+    let submitting = $state(false);
+
+    async function submit(event: SubmitEvent): Promise<void> {
+        event.preventDefault();
+
+        if (submitting) {
+            return;
+        }
+
+        submitting = true;
+
+        try {
+            const response = await api<AuthResponse | ValidationErrorResponse>('/api/auth/login', {
+                method: 'POST',
+                body: { email, password },
+                authenticated: false,
+            });
+
+            if (response.ok) {
+                setSession(response.data as AuthResponse);
+                navigate('/game');
+
+                return;
+            }
+
+            // 項目ごとに先頭のメッセージだけを並べる。
+            const fieldErrors = (response.data as ValidationErrorResponse | null)?.errors;
+            errors = fieldErrors ? Object.values(fieldErrors).map((messages) => messages[0]) : ['送信に失敗しました。時間をおいてもう一度お試しください。'];
+            password = '';
+        } finally {
+            submitting = false;
+        }
+    }
 </script>
 
 <AppLayout title="ログイン">
@@ -28,18 +66,18 @@
                 </div>
             {/if}
 
-            <Form action="/login" method="post" class="auth-form" resetOnError={['password']}>
+            <form class="auth-form" onsubmit={submit}>
                 <label for="email">メールアドレス</label>
                 <!-- svelte-ignore a11y_autofocus -->
-                <input id="email" name="email" type="email" autocomplete="email" required autofocus>
+                <input id="email" name="email" type="email" autocomplete="email" required autofocus bind:value={email}>
 
                 <label for="password">パスワード</label>
-                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <input id="password" name="password" type="password" autocomplete="current-password" required bind:value={password}>
 
                 <button class="primary-button" type="submit">ログイン</button>
-            </Form>
+            </form>
 
-            <p class="form-footer">アカウントがない場合は <Link href="/register">新規登録</Link></p>
+            <p class="form-footer">アカウントがない場合は <a href="/register">新規登録</a></p>
         </div>
     </section>
 </AppLayout>

@@ -7,9 +7,8 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|space-grotesk:500,600,700" rel="stylesheet">
         @vite('src/svelte/app.ts')
-        @inertiaHead
     </head>
     <body>
-        @inertia
+        <div id="app"></div>
     </body>
 </html>

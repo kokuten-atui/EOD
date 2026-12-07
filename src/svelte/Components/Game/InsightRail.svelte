@@ -1,8 +1,10 @@
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
     import type { GameIndexProps } from '../../types';
+    import { useGameActions } from '../../lib/gameActions';
 
     let { run, logs }: Pick<GameIndexProps, 'run' | 'logs'> = $props();
+
+    const actions = useGameActions();
 </script>
 
 <aside class="game-rail game-insight-rail" aria-label="サバイバル情報">
@@ -41,10 +43,10 @@
             <span>RUN TERMINATED</span>
             <strong>{run.endReason}</strong>
             <p>{run.endDescription}</p>
-            <Form action="/game/reset" method="post">
+            <form onsubmit={(event) => actions.submit('/api/game/reset', event)}>
                 <input type="hidden" name="turn" value={run.turn}>
                 <button class="game-primary-button" type="submit">もう一度はじめる</button>
-            </Form>
+            </form>
         </section>
     {/if}
 </aside>

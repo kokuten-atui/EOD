@@ -17,6 +17,7 @@ trait InteractsWithGame
     protected function registerThroughBrowser(Browser $browser, string $email): User
     {
         $browser->visit('/register')
+            ->waitFor('.auth-form')
             ->type('name', 'E2E Runner')
             ->type('email', $email)
             ->type('password', self::PASSWORD)
