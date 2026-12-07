@@ -54,3 +54,12 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Related files, PR, or commit: `.github/actions/setup-stack/action.yml`、PR #1。
 - Verification: PR #1 の CI で確認する。
 - Follow-up: 2026-11-24 から CI でときどき起きていた mysql の起動失敗（起動から約 6 秒で unhealthy）は、追加したログ出力で原因がわかった。`docker/mysql/initdb.d/01-create-databases.sh` が git に実行権限なし（100644）で登録されていたため、mysql の entrypoint がこのスクリプトを `source` し、スクリプトの `set -eu` が entrypoint 側にまで効いて `MYSQL_ONETIME_PASSWORD: unbound variable` で落ち、再起動を繰り返していた。ローカルでは `core.filemode=false` のため気づかなかった。git の登録を 100755 に直し、別のシェルで実行されるようにした。
+
+## [Laravel 13 と PHPUnit 13 への更新](adr/20261207-upgrade-to-laravel-13.md)
+
+### 2026-12-07
+
+- Change: laravel/framework を v12.67.0 から v13.45.0 に、laravel/tinker を v2.11.1 から v3.2.0 に、phpunit/phpunit を 11.5.56 から 13.5.1 に、nunomaduro/collision を v8.9.5 から v8.9.6 に上げた。laravel/pail（v1.3.0）・laravel/pint（v1.32.3）・laravel/sail（v1.71.0）を最新のマイナーにし、howyi/conv-laravel v3.1.0 を require-dev に追加した。`phpunit.xml` と `phpunit.dusk.xml` は PHPUnit 13 の移行コマンドで移行不要と出たので変えていない。アプリのコードとテストも変えていない。
+- Related files, PR, or commit: `composer.json`、`composer.lock`、ブランチ `t-okayama/laravel-13`（コミット `0602f04`）。
+- Verification: app コンテナで PHPUnit 16 件、PHPStan、Pint、Dusk 8 件がすべて成功した。`php artisan list` に `conv:generate` と `conv:reflect` が出ることを確かめた。
+- Follow-up: Laravel 13 でキャッシュの prefix とセッションの cookie 名の既定値が変わる。`config/cache.php` と `config/session.php` は `APP_NAME` から値を作っていて、値は変わらないと推定しているが、実際には確かめていない。conv-laravel の `vendor:publish` と `conv:reflect` はまだ実行していない。
