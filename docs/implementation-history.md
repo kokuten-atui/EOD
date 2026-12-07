@@ -63,3 +63,21 @@ ADR から切り出した実装履歴。各記述は ADR に記載されてい�
 - Related files, PR, or commit: `composer.json`、`composer.lock`、ブランチ `t-okayama/laravel-13`（コミット `0602f04`）。
 - Verification: app コンテナで PHPUnit 16 件、PHPStan、Pint、Dusk 8 件がすべて成功した。`php artisan list` に `conv:generate` と `conv:reflect` が出ることを確かめた。
 - Follow-up: Laravel 13 でキャッシュの prefix とセッションの cookie 名の既定値が変わる。`config/cache.php` と `config/session.php` は `APP_NAME` から値を作っていて、値は変わらないと推定しているが、実際には確かめていない。conv-laravel の `vendor:publish` と `conv:reflect` はまだ実行していない。
+
+## [フロントエンドの Svelte の SPA と JSON API](adr/20261207-svelte-spa-with-json-api.md)
+
+### 2026-12-07
+
+- Change: ログイン・登録・ゲームの 3 画面を Blade から Svelte 5（TypeScript）に置き換えた。いったん Inertia.js でつないで実装し、テストもすべて通ったが、その後 Inertia を外して、Svelte の SPA が `routes/api.php` の JSON API を呼ぶ形にした。表示用の計算は `GamePageProps` に移し、画面の切り替えは自前のルーター（`src/svelte/lib/router.svelte.ts`）で行う。`eod.css` を `resources/css/` に移して Vite で読み込み、Tailwind を外した。アプリのコードを `src/laravel`（名前空間は `App`、`useAppPath()` で app のパスにする）と `src/svelte` に置いた。vite 8.4.1・laravel-vite-plugin 3.2.1・svelte 5.60.2・TypeScript 6.0.3 を入れ、`pnpm-lock.yaml` をコミットした。CI に frontend ジョブ（svelte-check とビルド）を足し、Dusk の前にビルドするようにした。
+- Related files, PR, or commit: `routes/api.php`、`routes/web.php`、`src/laravel/Http/Controllers/Api/GameController.php`、`src/laravel/Services/GamePageProps.php`、`src/svelte/`、`resources/views/app.blade.php`、`vite.config.ts`、`.github/workflows/ci.yml`、ブランチ `t-okayama/svelte`。
+- Verification: svelte-check（エラー 0）、`pnpm build`、PHPUnit 25 件、PHPStan、Pint、Dusk 8 件がすべて成功した。Dusk はセレクタと文言を変えず、SPA の描画を待つ処理だけを足した。
+- Follow-up: `pnpm check` が `vendor/` の中の vite 設定を読み、`@tailwindcss/vite` がないというログを出す（結果と終了コードには影響しない）。ゲームの操作に成功するとフォームをリセットするので、Inertia のときと同じ動きかは確かめていない。Vite の開発サーバー（HMR）は起動して確かめていない。
+
+## [JSON API の JWT 認証](adr/20261207-jwt-auth-for-json-api.md)
+
+### 2026-12-07
+
+- Change: php-open-source-saver/jwt-auth v2.10.0 を入れ、`api` ガード（driver `jwt`）と `User` の `JWTSubject` を足した。トークンの発行・検証・無効化と cookie は `JwtTokenIssuer` に、`typ=access` の確認は `EnsureAccessToken` にまとめた。トークンは `Authorization` ヘッダからだけ読む。リフレッシュトークンの同時の使い回しを `Cache::add()` で 1 回に絞り、`X-Requested-With` のないリフレッシュの要求は cookie に触れずに断るようにした。CI の setup-stack で `jwt:secret` を生成し、`.env.example` と `phpunit.xml` に `JWT_SECRET` を足した。
+- Related files, PR, or commit: `src/laravel/Services/JwtTokenIssuer.php`、`src/laravel/Http/Middleware/EnsureAccessToken.php`、`src/laravel/Http/Controllers/Api/AuthController.php`、`src/svelte/lib/auth.svelte.ts`、`config/jwt.php`、`config/auth.php`、ブランチ `t-okayama/svelte`。
+- Verification: 認証の Feature テストを 6 件足した（cookie の属性、ログイン失敗の文言、リフレッシュ後の旧トークンの拒否、`typ` の取り違えの拒否、ヘッダのない要求の拒否、ログアウト後の拒否）。PHPUnit 25 件と Dusk 8 件がすべて成功した。
+- Follow-up: 同じリフレッシュトークンが同時に使われる状況を再現するテストはない。https のときに cookie に `Secure` が付くかは実際には確かめていない。ログインの試行回数の制限はまだない。
