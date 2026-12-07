@@ -1,0 +1,59 @@
+name: Setup EOD stack
+description: .env を作り、docker compose でアプリ・MySQL・Redis を起動して Composer の依存を入れる。
+inputs:
+  profile:
+    description: 追加で起動する compose の profile（空なら profile なし）
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Prepare .env
+      shell: bash
+      run: |
+        cp .env.example .env
+        sed -i "s/^APP_UID=.*/APP_UID=$(id -u)/; s/^APP_GID=.*/APP_GID=$(id -g)/" .env
+        echo "APP_UID=$(id -u)" >> "$GITHUB_ENV"
+        echo "APP_GID=$(id -g)" >> "$GITHUB_ENV"
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v4.4.1
+    # pecl.php.net などへのアクセスを減らすため、イメージのレイヤーを GitHub Actions のキャッシュに保存して使い回す。
+    # タグと build args は compose.yaml の app サービスと同じにする（up で再ビルドさせないため）。
+    - name: Build app image with layer cache
+      uses: docker/build-push-action@v7.4.0
+      env:
+        # ビルドの記録（.dockerbuild）を artifact として保存しない。
+        DOCKER_BUILD_RECORD_UPLOAD: "false"
+      with:
+        context: .
+        file: Dockerfile
+        tags: eod-local/app:php-8.4.13
+        load: true
+        build-args: |
+          APP_UID=${{ env.APP_UID }}
+          APP_GID=${{ env.APP_GID }}
+        cache-from: type=gha,scope=eod-app
+        cache-to: type=gha,scope=eod-app,mode=max
+    - name: Start services
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.profile }}" ]; then
+          docker compose --profile "${{ inputs.profile }}" up -d --wait --no-build
+        else
+          docker compose up -d --wait --no-build
+        fi
+    - name: Show service status and logs on startup failure
+      if: failure()
+      shell: bash
+      run: |
+        profile_args=()
+        if [ -n "${{ inputs.profile }}" ]; then
+          profile_args=(--profile "${{ inputs.profile }}")
+        fi
+        docker compose "${profile_args[@]}" ps -a
+        docker compose "${profile_args[@]}" logs --no-color --timestamps --tail=300
+    - name: Install dependencies and generate key
+      shell: bash
+      run: |
+        docker compose exec -T app composer install --no-interaction --no-progress --prefer-dist
+        docker compose exec -T app php artisan key:generate

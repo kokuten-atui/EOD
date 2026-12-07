@@ -12,6 +12,7 @@ class Recipe extends Model
     use HasFactory;
 
     protected $fillable = [
+        'source_key',
         'output_item_id',
     ];
 

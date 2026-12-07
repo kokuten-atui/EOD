@@ -16,6 +16,7 @@ class SurvivalRecord extends Model
 
     protected $fillable = [
         'user_id',
+        'game_run_id',
         'survival_days',
         'end_reason',
         'recorded_at',
@@ -31,5 +32,10 @@ class SurvivalRecord extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function gameRun(): BelongsTo
+    {
+        return $this->belongsTo(GameRun::class);
     }
 }

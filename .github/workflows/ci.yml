@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-stack
+      - name: PHPUnit
+        run: docker compose exec -T app php artisan test
+
+  phpstan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-stack
+      - name: PHPStan
+        run: docker compose exec -T app phpstan analyse --configuration=phpstan.neon --memory-limit=1G
+
+  dusk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-stack
+        with:
+          profile: e2e
+      - name: Dusk
+        run: docker compose --profile e2e exec -T app-e2e php artisan dusk
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --profile e2e logs --no-color --tail=200 app-e2e selenium
+      - name: Upload Dusk screenshots and console logs
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dusk-artifacts
+          path: |
+            tests/Browser/screenshots
+            tests/Browser/console
+          if-no-files-found: ignore

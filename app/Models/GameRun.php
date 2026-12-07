@@ -36,9 +36,21 @@ class GameRun extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
+            'current_item_id' => 'integer',
+            'day' => 'integer',
+            'hunger' => 'integer',
+            'health' => 'integer',
+            'max_hunger' => 'integer',
+            'max_health' => 'integer',
+            'max_bag' => 'integer',
             'bag_item_ids' => 'array',
+            'passes' => 'integer',
+            'medicine_turns' => 'integer',
             'bonus_days' => 'array',
+            'reroll_tickets' => 'integer',
             'logs' => 'array',
+            'turn' => 'integer',
             'danger_luck' => 'float',
             'good_luck' => 'float',
             'game_over' => 'boolean',

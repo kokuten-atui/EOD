@@ -29,7 +29,7 @@ return new class extends Migration
             $table->boolean('game_over')->default(false);
             $table->string('end_reason')->nullable();
             $table->text('end_description')->nullable();
-            $table->unsignedBigInteger('turn')->default(1);
+            $table->unsignedInteger('turn')->default(1);
             $table->timestamps();
         });
     }

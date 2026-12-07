@@ -27,6 +27,10 @@ class Item extends Model
     protected function casts(): array
     {
         return [
+            'legacy_id' => 'integer',
+            'hunger_recovery' => 'integer',
+            'condition_change' => 'integer',
+            'field_spawn_weight' => 'integer',
             'special_effect' => 'array',
             'instant_death_rate' => 'decimal:2',
         ];
